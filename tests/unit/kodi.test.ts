@@ -30,10 +30,6 @@ async function tick(adapter: KodiAdapter): Promise<void> {
   await (adapter as unknown as { poll(): Promise<void> }).poll()
 }
 
-function zeroTime() {
-  return { hours: 0, minutes: 0, seconds: 0, milliseconds: 0 }
-}
-
 function timeAt(seconds: number) {
   return {
     hours: Math.floor(seconds / 3600),
@@ -226,7 +222,4 @@ describe('KodiAdapter polling diff', () => {
     // Ensure kodi stopped uses the last known offset
     expect(emitted[1].viewOffset).toBe(120 * 1000)
   })
-
-  // Eliminate unused helper warning in case no test needs zero time
-  void zeroTime
 })

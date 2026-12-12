@@ -2,6 +2,14 @@ import { describe, it, expect } from 'vite-plus/test'
 import { parseFilename } from '../../src/utils/filename-parser.js'
 
 describe('parseFilename', () => {
+  it('keeps the part number in a movie title', () => {
+    expect(parseFilename('Dune.Part.Two.2024.2160p.HDR.mkv')).toMatchObject({
+      type: 'movie',
+      title: 'Dune Part Two',
+      year: 2024,
+    })
+  })
+
   it('parses TV episode filenames', () => {
     const result = parseFilename('Breaking.Bad.S01E02.1080p.WEB-DL.mkv')
     expect(result.type).toBe('episode')
