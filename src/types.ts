@@ -265,6 +265,8 @@ export interface NormalizedEvent {
   showOriginalTitle: string | null
   season: number | null
   episode: number | null
+  /** One playback position covers multiple episodes with unknown boundaries. */
+  episodeNumbers?: number[]
   userRating: number | null
   /** Content rating (e.g. "TV-MA", "PG-13") */
   contentRating: string | null

@@ -147,7 +147,7 @@ docker compose up -d
 
 ### Node.js
 
-Нужны Node.js 24+ и [pnpm](https://pnpm.io/) 11+ (`corepack enable`).
+Нужны Node.js 24.15+ (ветка 24.x) или 26+ и [pnpm](https://pnpm.io/) 11+ (`corepack enable`).
 
 ```bash
 pnpm install

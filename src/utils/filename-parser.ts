@@ -7,6 +7,7 @@ export interface ParsedFilename {
   year: number | null
   season: number | null
   episode: number | null
+  episodeNumbers?: number[]
 }
 
 interface GuessitRaw {
@@ -15,7 +16,7 @@ interface GuessitRaw {
   alternative_title?: string | string[]
   type?: string
   season?: number
-  episode?: number
+  episode?: number | number[]
   year?: number
   release_group?: string
 }
@@ -84,17 +85,30 @@ function trailingEpisodeNumber(name: string): number | null {
 
 function viaGuessit(filePath: string): ParsedFilename | null {
   try {
-    const raw = guessit(filePath) as GuessitRaw
+    // A spaced pair at the start of the basename fools guessit into using
+    // the first number as the show title. Keep the directory context.
+    const name = basename(filePath)
+    const pair = /^(\d{2,3})\s+[-–—]\s+(\d{2,3})(?=\s+[-–—]\s+|\.[a-z0-9]+$)/i.exec(name)
+    const input =
+      pair && Number(pair[2]) === Number(pair[1]) + 1
+        ? filePath.slice(0, -name.length) + name.replace(pair[0], `E${pair[1]}E${pair[2]}`)
+        : filePath
+    const raw = guessit(input) as GuessitRaw
     if (!raw) {
       return null
     }
     const title = pickTitle(raw.title) ?? pickTitle(raw.alternative_title)
-    if (!title) {
+    const numbers = Array.isArray(raw.episode) ? raw.episode : []
+    if (!title && numbers.length < 2) {
       return null
     }
-    let season = normalizeSeason(raw.season)
-    let episode = raw.episode ?? null
-    if (episode == null && season == null) {
+    let season = raw.season === 0 && /\bS00E\d/i.test(name) ? 0 : normalizeSeason(raw.season)
+    let episode = Array.isArray(raw.episode)
+      ? numbers.length === 1
+        ? numbers[0]
+        : null
+      : (raw.episode ?? null)
+    if (episode == null && season == null && numbers.length === 0) {
       episode = trailingEpisodeNumber(basename(filePath))
     }
     // guessit mirrors the year into `season` for date-based patterns like
@@ -113,6 +127,7 @@ function viaGuessit(filePath: string): ParsedFilename | null {
       year: raw.year ?? null,
       season,
       episode,
+      ...(numbers.length > 1 ? { episodeNumbers: numbers } : {}),
     }
   } catch {
     return null
