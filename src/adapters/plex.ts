@@ -12,6 +12,7 @@ import { hdrFromText, isScrobblableType } from './media-info.js'
 import { languageToIso } from '../utils/audio-track.js'
 import { msToRuntimeMinutes, percentFromPosition } from './time.js'
 import { fetchWithTimeout } from '../http.js'
+import { parseFilename, type ParsedFilename } from '../utils/filename-parser.js'
 import { normalizeBaseUrl } from '../utils/url.js'
 import { applyUserFilter, type FilterableUser } from './user-filter.js'
 
@@ -198,6 +199,44 @@ function extractMediaInfo(meta: PlexSession): MediaInfo | null {
   }
 }
 
+/**
+ * Plex has no metadata for these items, so `title` is just the file name:
+ * - `agents.none://` — an "Other Videos" library; every file is a `movie`
+ *   ("Show.S02.E01.2025.WEB-DL" or "Show - S03E09"), whatever it really is;
+ * - `local://` — an item the agent of a Movies library could not match.
+ */
+const UNMATCHED_GUID_RE = /^(?:(?:tv\.plex|com\.plexapp)\.agents\.none|local):\/\//
+
+/**
+ * An explicit season + episode marker: "S03E09", "S02.E01", "1x02". A bare number is
+ * not enough: guessit reads "Apollo 13", "Catch-22" and "Fahrenheit 451" as episodes,
+ * and those are sent — and matched — as movies today.
+ */
+const EPISODE_MARKER_RE = /(?:^|[^a-z0-9])(?:s\d{1,2}[\s._-]*e\d{1,3}|\d{1,2}x\d{2,3})(?![a-z0-9])/i
+
+/**
+ * Read show / season / episode / year out of the title of an unmatched item.
+ * Returns null when Plex knows the item, or when the title gives nothing reliable —
+ * then the Plex fields are used as is.
+ */
+function parseUnmatchedTitle(meta: PlexSession): ParsedFilename | null {
+  if (meta.type !== 'movie' || !meta.guid || !UNMATCHED_GUID_RE.test(meta.guid)) {
+    return null
+  }
+  const parsed = parseFilename(meta.title)
+  if (!parsed.title) {
+    return null
+  }
+  if (EPISODE_MARKER_RE.test(meta.title)) {
+    const isEpisode =
+      parsed.type === 'episode' && parsed.season != null && typeof parsed.episode === 'number'
+    return isEpisode ? parsed : null
+  }
+  // No marker: at most a movie whose title carries a year or release tags. An unmatched
+  // movie in a Movies library (`local://`) already has those cleaned by the Plex scanner.
+  return parsed.type === 'movie' && !meta.guid.startsWith('local://') ? parsed : null
+}
+
 function sessionToEvent(
   meta: PlexSession,
   action: 'progress' | 'stopped',
@@ -218,9 +257,10 @@ function sessionToEvent(
   const episodeIds = idsFromPrefixedGuids(episodeMeta?.guids)
   const legacyIds = legacyIdFields(ids)
   const legacyEpisodeIds = legacyIdFields(episodeIds)
+  const parsed = parseUnmatchedTitle(meta)
 
   return {
-    type: meta.type,
+    type: parsed?.type ?? meta.type,
     sessionId: meta.sessionKey,
     ids,
     imdbId: legacyIds.imdbId,
@@ -230,14 +270,20 @@ function sessionToEvent(
     episodeImdbId: legacyEpisodeIds.imdbId,
     episodeTmdbId: legacyEpisodeIds.tmdbId,
     episodeTvdbId: legacyEpisodeIds.tvdbId,
-    title: meta.title,
+    // An unmatched item gets the same shape the desktop-player adapters build from a
+    // file name: the parsed name is both the title and, for an episode, the show.
+    title: parsed?.title ?? meta.title,
     originalTitle: meta.type === 'movie' ? (meta.originalTitle ?? null) : null,
-    year: meta.year ?? null,
-    showTitle: meta.grandparentTitle ?? null,
+    year: parsed?.year ?? meta.year ?? null,
+    showTitle: parsed
+      ? parsed.type === 'episode'
+        ? parsed.title
+        : null
+      : (meta.grandparentTitle ?? null),
     showOriginalTitle:
       meta.type === 'episode' ? (showMeta?.originalTitle ?? meta.originalTitle ?? null) : null,
-    season: meta.parentIndex ?? null,
-    episode: meta.index ?? null,
+    season: parsed ? parsed.season : (meta.parentIndex ?? null),
+    episode: parsed ? parsed.episode : (meta.index ?? null),
     userRating: extraRating ?? meta.userRating ?? null,
     contentRating:
       meta.type === 'episode'
