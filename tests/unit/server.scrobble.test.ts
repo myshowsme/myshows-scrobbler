@@ -5,6 +5,7 @@ import path from 'node:path'
 import { createServer } from '../../src/server.js'
 import { readConfig } from '../../src/config.js'
 import { PlexAdapter } from '../../src/adapters/plex.js'
+import { buildEvent, snapshotFromVlc } from '../../src/adapters/vlc-http.js'
 import { MYSHOWS_ENDPOINTS } from '../../src/scrobblers/myshows.js'
 import type { NormalizedEvent } from '../../src/types.js'
 
@@ -106,6 +107,41 @@ function mockSendScrobble(server: Awaited<ReturnType<typeof buildServer>>) {
 }
 
 describe('handleScrobble pipeline', () => {
+  it('logs a multi-episode file once without scrobbling either episode', async () => {
+    const server = await buildServer({
+      sources: [
+        {
+          type: 'plex',
+          enabled: true,
+          url: 'http://x',
+          token: 't',
+          poll_interval: 5000,
+          user_filter: [],
+        },
+      ],
+    })
+    const spy = mockSendScrobble(server)
+    const snapshot = snapshotFromVlc({
+      state: 'playing',
+      length: 3600,
+      time: 3500,
+      information: { category: { meta: { filename: 'Silo.S02E01E02.mkv' } } },
+    })
+    for (const action of ['progress', 'stopped'] as const) {
+      const event = buildEvent(snapshot, action)
+      if (!event) {
+        throw new Error('Expected a VLC event')
+      }
+      await emitVia(server, event)
+    }
+    expect(spy).not.toHaveBeenCalled()
+    const response = await server.fastify.inject({ method: 'GET', url: '/api/events' })
+    expect(response.json().events).toEqual([
+      expect.objectContaining({ status: 'skipped', episodeNumbers: [1, 2] }),
+    ])
+    await server.fastify.close()
+  })
+
   it('first progress sends SCROBBLE_START, subsequent sends SCROBBLE_PAUSE', async () => {
     const server = await buildServer({
       sources: [

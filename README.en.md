@@ -147,7 +147,7 @@ Only needed if you're working on the code: uncomment `build: .` in [docker-compo
 
 ### Node.js
 
-Requires Node.js 24+ and [pnpm](https://pnpm.io/) 11+ (`corepack enable`).
+Requires Node.js 24.x (24.15 or later) or 26+ and [pnpm](https://pnpm.io/) 11+ (`corepack enable`).
 
 ```bash
 pnpm install
