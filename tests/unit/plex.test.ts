@@ -127,6 +127,8 @@ describe('PlexAdapter polling diff', () => {
       { showTitle: 'Otkrytyj brak', season: 2, episode: 1 },
     ],
     ['Ставка на любовь - S03E09', { showTitle: 'Ставка на любовь', season: 3, episode: 9 }],
+    ['Кухня 3 сезон 5 серия', { showTitle: 'Кухня', season: 3, episode: 5 }],
+    ['Silo.S02E01E02', { showTitle: 'Silo', season: 2, episode: null, episodeNumbers: [1, 2] }],
   ])(
     'reads show, season and episode from the title of an agent-less item: %s',
     async (title, expected) => {
@@ -192,7 +194,7 @@ describe('PlexAdapter polling diff', () => {
     })
   })
 
-  it.each(['Apollo 13', 'Catch-22', 'Fahrenheit 451', 'Blade Runner 2049', 'IMG_1234'])(
+  it.each(['Apollo 13', 'Catch-22', 'Fahrenheit 451', 'Blade Runner 2049', 'Frieren - 12'])(
     'keeps an agent-less title without a season/episode marker a movie: %s',
     async (title) => {
       const emitted: NormalizedEvent[] = []

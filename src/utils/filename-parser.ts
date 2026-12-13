@@ -10,6 +10,15 @@ export interface ParsedFilename {
   episodeNumbers?: number[]
 }
 
+/**
+ * What the caller already knows about the file. `type: 'movie'` keeps a number that is
+ * part of the name in the title ("Apollo 13", "Catch-22", "Fahrenheit 451") while an
+ * explicit marker ("S03E09", "1x02") still yields its season and episode.
+ */
+export interface ParseHint {
+  type?: 'movie' | 'episode'
+}
+
 interface GuessitRaw {
   /** guessit-js sometimes returns an array when several title candidates show up in the path. */
   title?: string | string[]
@@ -73,17 +82,18 @@ function basename(path: string): string {
  * groups and the extension, then look for a dash-separated 1-3 digit number at
  * the end — 4-digit numbers are left alone so "Movie - 1984" stays a movie.
  */
-function trailingEpisodeNumber(name: string): number | null {
+function trailingEpisodeNumber(name: string, spacedDashOnly = false): number | null {
   const stripped = name
     .replace(/\.[^.]+$/, '')
     .replace(/[[(][^\])]*[\])]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  const m = /[-–—]\s*(\d{1,3})$/.exec(stripped)
+  // Under a movie hint only "Show - 12" counts: a glued dash is part of the name ("Catch-22").
+  const m = (spacedDashOnly ? /\s[-–—]\s*(\d{1,3})$/ : /[-–—]\s*(\d{1,3})$/).exec(stripped)
   return m ? parseInt(m[1], 10) : null
 }
 
-function viaGuessit(filePath: string): ParsedFilename | null {
+function viaGuessit(filePath: string, hint?: ParseHint): ParsedFilename | null {
   try {
     // A spaced pair at the start of the basename fools guessit into using
     // the first number as the show title. Keep the directory context.
@@ -93,7 +103,7 @@ function viaGuessit(filePath: string): ParsedFilename | null {
       pair && Number(pair[2]) === Number(pair[1]) + 1
         ? filePath.slice(0, -name.length) + name.replace(pair[0], `E${pair[1]}E${pair[2]}`)
         : filePath
-    const raw = guessit(input) as GuessitRaw
+    const raw = guessit(input, hint?.type ? { type: hint.type } : undefined) as GuessitRaw
     if (!raw) {
       return null
     }
@@ -109,7 +119,7 @@ function viaGuessit(filePath: string): ParsedFilename | null {
         : null
       : (raw.episode ?? null)
     if (episode == null && season == null && numbers.length === 0) {
-      episode = trailingEpisodeNumber(basename(filePath))
+      episode = trailingEpisodeNumber(basename(filePath), hint?.type === 'movie')
     }
     // guessit mirrors the year into `season` for date-based patterns like
     // "Show.EP01.2026" (US daily-show convention). A real season number never
@@ -203,7 +213,7 @@ function viaRegex(filePath: string): ParsedFilename {
  * Best-effort parser for media filenames. Tries guessit-js first, then a small regex fallback.
  * Used by adapters that only know the file path on disk (e.g. VLC).
  */
-export function parseFilename(filePath: string): ParsedFilename {
+export function parseFilename(filePath: string, hint?: ParseHint): ParsedFilename {
   const decoded = decodeIfFileUrl(filePath)
-  return viaGuessit(decoded) ?? viaRegex(decoded)
+  return viaGuessit(decoded, hint) ?? viaRegex(decoded)
 }

@@ -208,33 +208,32 @@ function extractMediaInfo(meta: PlexSession): MediaInfo | null {
 const UNMATCHED_GUID_RE = /^(?:(?:tv\.plex|com\.plexapp)\.agents\.none|local):\/\//
 
 /**
- * An explicit season + episode marker: "S03E09", "S02.E01", "1x02". A bare number is
- * not enough: guessit reads "Apollo 13", "Catch-22" and "Fahrenheit 451" as episodes,
- * and those are sent — and matched — as movies today.
- */
-const EPISODE_MARKER_RE = /(?:^|[^a-z0-9])(?:s\d{1,2}[\s._-]*e\d{1,3}|\d{1,2}x\d{2,3})(?![a-z0-9])/i
-
-/**
  * Read show / season / episode / year out of the title of an unmatched item.
  * Returns null when Plex knows the item, or when the title gives nothing reliable —
  * then the Plex fields are used as is.
+ *
+ * Plex calls every such item a movie, and that is passed on as a hint: a number that
+ * belongs to the name stays in the title ("Apollo 13", "Catch-22"), while an explicit
+ * marker ("S03E09", "S02.E01", "1x02") still comes back as a season and an episode.
  */
 function parseUnmatchedTitle(meta: PlexSession): ParsedFilename | null {
   if (meta.type !== 'movie' || !meta.guid || !UNMATCHED_GUID_RE.test(meta.guid)) {
     return null
   }
-  const parsed = parseFilename(meta.title)
+  const parsed = parseFilename(meta.title, { type: 'movie' })
   if (!parsed.title) {
     return null
   }
-  if (EPISODE_MARKER_RE.test(meta.title)) {
-    const isEpisode =
-      parsed.type === 'episode' && parsed.season != null && typeof parsed.episode === 'number'
-    return isEpisode ? parsed : null
+  if (parsed.season != null && (parsed.episode != null || parsed.episodeNumbers)) {
+    return { ...parsed, type: 'episode' }
   }
-  // No marker: at most a movie whose title carries a year or release tags. An unmatched
-  // movie in a Movies library (`local://`) already has those cleaned by the Plex scanner.
-  return parsed.type === 'movie' && !meta.guid.startsWith('local://') ? parsed : null
+  if (parsed.season != null || parsed.episode != null) {
+    // Half a marker (a season or an episode alone) is not enough to call it an episode.
+    return null
+  }
+  // A plain movie. In a Movies library (`local://`) the Plex scanner has already
+  // cleaned the title and the year.
+  return meta.guid.startsWith('local://') ? null : { ...parsed, type: 'movie' }
 }
 
 function sessionToEvent(
@@ -284,6 +283,7 @@ function sessionToEvent(
       meta.type === 'episode' ? (showMeta?.originalTitle ?? meta.originalTitle ?? null) : null,
     season: parsed ? parsed.season : (meta.parentIndex ?? null),
     episode: parsed ? parsed.episode : (meta.index ?? null),
+    episodeNumbers: parsed?.episodeNumbers,
     userRating: extraRating ?? meta.userRating ?? null,
     contentRating:
       meta.type === 'episode'
