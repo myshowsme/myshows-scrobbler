@@ -31,7 +31,6 @@ async function tick(adapter: PlayerAdapter): Promise<void> {
 
 describe('PlayerAdapter', () => {
   beforeEach(() => {
-    vi.restoreAllMocks()
     mediaDuration._resetDurationResolver()
     vi.spyOn(mediaDuration, 'getActiveDurationTool').mockResolvedValue({
       kind: 'mediainfo',
@@ -121,7 +120,7 @@ describe('PlayerAdapter', () => {
           pid: 4242,
           player: 'vlc',
           startedAt: new Date(Date.now() - 30_000),
-          commandLine: 'vlc /Users/me/Music/Pink.Floyd.-.Time.mkv',
+          commandLine: 'vlc /Users/me/Music/Pink.Floyd.-.Time.flac',
         },
       ],
     })
@@ -148,8 +147,7 @@ describe('PlayerAdapter', () => {
           pid: 4242,
           player: 'vlc',
           startedAt: new Date(Date.now() - 30_000),
-          // Use a supported container so the audio-only guard actually runs.
-          commandLine: 'vlc /Users/me/Music/song.mkv',
+          commandLine: 'vlc /Users/me/Music/song.flac',
         },
       ],
     })

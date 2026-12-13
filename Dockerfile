@@ -11,7 +11,7 @@
 # Windows-only (the PotPlayer probe) and src/utils/win32-bridge.ts requires it
 # lazily, gated on process.platform === 'win32', so it's never loaded in this
 # Linux image. We just need the install to succeed.
-FROM node:24-alpine AS toolchain
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -19,12 +19,14 @@ RUN apk add --no-cache libstdc++ git cmake make g++ python3
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# Vite+ requires pnpm on PATH. The prepare hook also needs vp in proddeps.
-RUN npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")" \
-    vite-plus@"$(node -p "require('./package.json').devDependencies['vite-plus']")"
+# Vite+ drives the build, but it has to exist *before* node_modules do — it's
+# what performs the install — so it can't be resolved from devDependencies here
+# and has to be installed globally. The version is read out of package.json
+# rather than pinned: a hardcoded one silently rotted to 0.2.1 while the repo
+# moved on to 0.2.5, and nothing caught it because nobody rebuilt the image.
+RUN npm install -g vite-plus@"$(node -p "require('./package.json').devDependencies['vite-plus']")"
 
-FROM toolchain AS builder
-RUN pnpm install --frozen-lockfile
+RUN vp install --frozen-lockfile
 
 # Source files for the build. .dockerignore filters out tests, fixtures,
 # docs, .git, etc. so we don't bloat the layer.
@@ -36,8 +38,19 @@ RUN vp run build:all
 # Production node_modules only, built once here so the runtime stage can copy
 # them in without carrying the compiler toolchain. Same koffi caveat as above:
 # it compiles (uselessly) but is never loaded on Linux.
-FROM toolchain AS proddeps
-RUN pnpm install --frozen-lockfile --prod
+FROM node:24-alpine AS proddeps
+
+WORKDIR /app
+
+RUN apk add --no-cache libstdc++ git cmake make g++ python3
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+
+# Same reasoning as the builder stage: version comes from package.json so the
+# two stages can't drift apart, or away from the project.
+RUN npm install -g vite-plus@"$(node -p "require('./package.json').devDependencies['vite-plus']")"
+
+RUN vp install --frozen-lockfile --prod
 
 # ── Runtime stage ───────────────────────────────────────────────────────────
 # Lean image — only what's needed to run `node dist/server/index.mjs`. No

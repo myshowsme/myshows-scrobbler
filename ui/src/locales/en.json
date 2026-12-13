@@ -186,6 +186,7 @@
       "scr": "SCR",
       "log": "LOG"
     },
+    "skippedMultiple": "{title} — skipped (multiple episodes in one file: {episodes})",
     "skipped": "skipped (below threshold)"
   },
   "tester": {
