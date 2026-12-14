@@ -15,6 +15,15 @@ export type ScrobbleEndpoint =
   | typeof MYSHOWS_ENDPOINTS.SCROBBLE_PAUSE
   | typeof MYSHOWS_ENDPOINTS.SCROBBLE_STOP
 
+class MyShowsApiError extends Error {
+  constructor(
+    readonly status: number,
+    body: string,
+  ) {
+    super(`MyShows API error: ${status} ${body}`)
+  }
+}
+
 export class MyShowsClient {
   private token: string
   private baseUrl: string
@@ -57,7 +66,7 @@ export class MyShowsClient {
 
     if (!response.ok) {
       const text = await response.text()
-      throw new Error(`MyShows API error: ${response.status} ${text}`)
+      throw new MyShowsApiError(response.status, text)
     }
 
     return response.json() as Promise<T>
@@ -114,6 +123,12 @@ export class MyShowsClient {
         return { success: true, data }
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err)
+        // 4xx means the request itself is wrong (bad token, unrecognizable
+        // title) — the same request will fail the same way.
+        if (err instanceof MyShowsApiError && err.status >= 400 && err.status < 500) {
+          logError(`[MyShows] ${lastError}`)
+          return { success: false, error: lastError }
+        }
         if (attempt < 3) {
           const delay = Math.pow(2, attempt - 1) * 1000
           info(`[MyShows] Attempt ${attempt} failed, retrying in ${delay}ms: ${lastError}`)
