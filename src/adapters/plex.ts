@@ -12,6 +12,7 @@ import { hdrFromText, isScrobblableType } from './media-info.js'
 import { languageToIso } from '../utils/audio-track.js'
 import { msToRuntimeMinutes, percentFromPosition } from './time.js'
 import { fetchWithTimeout } from '../http.js'
+import { parseFilename, type ParsedFilename } from '../utils/filename-parser.js'
 import { normalizeBaseUrl } from '../utils/url.js'
 import { applyUserFilter, type FilterableUser } from './user-filter.js'
 
@@ -198,6 +199,65 @@ function extractMediaInfo(meta: PlexSession): MediaInfo | null {
   }
 }
 
+/**
+ * Plex has no metadata for these items, so `title` is just the file name:
+ * - `agents.none://` — an "Other Videos" library; every file is a `movie`
+ *   ("Show.S02.E01.2025.WEB-DL" or "Show - S03E09"), whatever it really is;
+ * - `local://` — an item the agent of a Movies library could not match.
+ */
+const UNMATCHED_GUID_RE = /^(?:(?:tv\.plex|com\.plexapp)\.agents\.none|local):\/\//
+
+/**
+ * Read show / season / episode / year out of the title of an unmatched item.
+ * Returns null when Plex knows the item, or when the title gives nothing reliable —
+ * then the Plex fields are used as is.
+ *
+ * Plex calls every such item a movie, and that is passed on as a hint: a number that
+ * belongs to the name stays in the title ("Apollo 13", "Catch-22"), while an explicit
+ * marker ("S03E09", "S02.E01", "1x02") still comes back as a season and an episode.
+ */
+function parseUnmatchedTitle(meta: PlexSession): ParsedFilename | null {
+  if (meta.type !== 'movie' || !meta.guid || !UNMATCHED_GUID_RE.test(meta.guid)) {
+    return null
+  }
+  const parsed = parseFilename(meta.title, { type: 'movie' })
+  if (!parsed.title) {
+    return null
+  }
+  if (parsed.season != null && (parsed.episode != null || parsed.episodeNumbers)) {
+    return { ...parsed, type: 'episode' }
+  }
+  if (parsed.season != null || parsed.episode != null) {
+    // Half a marker (a season or an episode alone) is not enough to call it an episode.
+    return null
+  }
+  // A plain movie. In a Movies library (`local://`) the Plex scanner has already
+  // cleaned the title and the year.
+  if (meta.guid.startsWith('local://') || !nameRunsUpToYear(meta.title, parsed)) {
+    return null
+  }
+  return { ...parsed, type: 'movie' }
+}
+
+/**
+ * The parser may drop a part of a movie name ("Dune Part Two" → "Dune",
+ * "Spider-Man - No Way Home" → "Spider-Man"). Its title is trusted only when the
+ * year follows it directly — "Name.2024.1080p.WEB-DL", "Name (2014)" — so that
+ * everything cut off is the year and the release tags after it.
+ */
+function nameRunsUpToYear(original: string, parsed: ParsedFilename): boolean {
+  if (!parsed.title || parsed.year == null) {
+    return false
+  }
+  const spaced = original.replace(/[._]+/g, ' ')
+  if (!spaced.toLowerCase().startsWith(parsed.title.toLowerCase())) {
+    return false
+  }
+  return new RegExp(String.raw`^\s*[([]?${parsed.year}(?!\d)`).test(
+    spaced.slice(parsed.title.length),
+  )
+}
+
 function sessionToEvent(
   meta: PlexSession,
   action: 'progress' | 'stopped',
@@ -218,9 +278,10 @@ function sessionToEvent(
   const episodeIds = idsFromPrefixedGuids(episodeMeta?.guids)
   const legacyIds = legacyIdFields(ids)
   const legacyEpisodeIds = legacyIdFields(episodeIds)
+  const parsed = parseUnmatchedTitle(meta)
 
   return {
-    type: meta.type,
+    type: parsed?.type ?? meta.type,
     sessionId: meta.sessionKey,
     ids,
     imdbId: legacyIds.imdbId,
@@ -230,14 +291,21 @@ function sessionToEvent(
     episodeImdbId: legacyEpisodeIds.imdbId,
     episodeTmdbId: legacyEpisodeIds.tmdbId,
     episodeTvdbId: legacyEpisodeIds.tvdbId,
-    title: meta.title,
+    // An unmatched item gets the same shape the desktop-player adapters build from a
+    // file name: the parsed name is both the title and, for an episode, the show.
+    title: parsed?.title ?? meta.title,
     originalTitle: meta.type === 'movie' ? (meta.originalTitle ?? null) : null,
-    year: meta.year ?? null,
-    showTitle: meta.grandparentTitle ?? null,
+    year: parsed?.year ?? meta.year ?? null,
+    showTitle: parsed
+      ? parsed.type === 'episode'
+        ? parsed.title
+        : null
+      : (meta.grandparentTitle ?? null),
     showOriginalTitle:
       meta.type === 'episode' ? (showMeta?.originalTitle ?? meta.originalTitle ?? null) : null,
-    season: meta.parentIndex ?? null,
-    episode: meta.index ?? null,
+    season: parsed ? parsed.season : (meta.parentIndex ?? null),
+    episode: parsed ? parsed.episode : (meta.index ?? null),
+    episodeNumbers: parsed?.episodeNumbers,
     userRating: extraRating ?? meta.userRating ?? null,
     contentRating:
       meta.type === 'episode'

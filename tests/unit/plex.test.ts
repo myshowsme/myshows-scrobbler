@@ -119,6 +119,156 @@ describe('PlexAdapter polling diff', () => {
     })
   })
 
+  // Shapes below are what a real Plex returns for an "Other Videos" library
+  // (agent tv.plex.agents.none): every file is a movie/clip named after the file.
+  it.each([
+    [
+      'Otkrytyj.brak.S02.E01.2025.WEB-DL.1080p.ExKinoRay',
+      { showTitle: 'Otkrytyj brak', season: 2, episode: 1 },
+    ],
+    ['Ставка на любовь - S03E09', { showTitle: 'Ставка на любовь', season: 3, episode: 9 }],
+    ['Кухня 3 сезон 5 серия', { showTitle: 'Кухня', season: 3, episode: 5 }],
+    ['Silo.S02E01E02', { showTitle: 'Silo', season: 2, episode: null, episodeNumbers: [1, 2] }],
+  ])(
+    'reads show, season and episode from the title of an agent-less item: %s',
+    async (title, expected) => {
+      const emitted: NormalizedEvent[] = []
+      const adapter = startedAdapter(emitted)
+      const clip = {
+        sessionKey: 'clip1',
+        ratingKey: '53',
+        type: 'movie',
+        subtype: 'clip',
+        title,
+        guid: 'tv.plex.agents.none://53',
+        duration: 6649760,
+        viewOffset: 4000,
+        Player: { state: 'playing' },
+      }
+      vi.stubGlobal(
+        'fetch',
+        routedFetch({
+          '/status/sessions': () => sessionsResponse([clip]),
+          '/library/metadata/53': () => metadataResponse([clip]),
+        }),
+      )
+
+      await tick(adapter)
+
+      expect(emitted).toHaveLength(1)
+      expect(emitted[0]).toMatchObject({ type: 'episode', title: expected.showTitle, ...expected })
+    },
+  )
+
+  it.each([
+    ['Интерстеллар (2014)', 'Интерстеллар', 2014],
+    ['Dune.Part.Two.2024.2160p.HDR', 'Dune Part Two', 2024],
+    ['Мастер и Маргарита 2024 WEB-DL 1080p', 'Мастер и Маргарита', 2024],
+    ['Catch-22 (1970)', 'Catch-22', 1970],
+  ])(
+    'cleans an agent-less movie title when the year follows the name: %s',
+    async (rawTitle, title, year) => {
+      const emitted: NormalizedEvent[] = []
+      const adapter = startedAdapter(emitted)
+      const clip = {
+        sessionKey: 'clip2',
+        ratingKey: '54',
+        type: 'movie',
+        subtype: 'clip',
+        title: rawTitle,
+        guid: 'tv.plex.agents.none://54',
+        duration: 10140000,
+        viewOffset: 4000,
+        Player: { state: 'playing' },
+      }
+      vi.stubGlobal(
+        'fetch',
+        routedFetch({
+          '/status/sessions': () => sessionsResponse([clip]),
+          '/library/metadata/54': () => metadataResponse([clip]),
+        }),
+      )
+
+      await tick(adapter)
+
+      expect(emitted[0]).toMatchObject({
+        type: 'movie',
+        title,
+        year,
+        showTitle: null,
+        season: null,
+        episode: null,
+      })
+    },
+  )
+
+  it.each([
+    'Apollo 13',
+    'Catch-22',
+    'Fahrenheit 451',
+    'Blade Runner 2049',
+    'Frieren - 12',
+    // The parser would cut these down to "Amber Harbor", "Silver Harbor", "Spider-Man".
+    'Amber Harbor Part Two',
+    '2001 Silver Harbor',
+    'Amber Harbor - Silver Horizon Part One',
+    'Spider-Man - No Way Home',
+    'Kill.Bill.Vol.2.2004.1080p.BluRay',
+  ])('keeps an agent-less title without a season/episode marker a movie: %s', async (title) => {
+    const emitted: NormalizedEvent[] = []
+    const adapter = startedAdapter(emitted)
+    const clip = {
+      sessionKey: 'clip3',
+      ratingKey: '55',
+      type: 'movie',
+      subtype: 'clip',
+      title,
+      guid: 'tv.plex.agents.none://55',
+      duration: 8400000,
+      viewOffset: 4000,
+      Player: { state: 'playing' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      routedFetch({
+        '/status/sessions': () => sessionsResponse([clip]),
+        '/library/metadata/55': () => metadataResponse([clip]),
+      }),
+    )
+
+    await tick(adapter)
+
+    expect(emitted[0]).toMatchObject({ type: 'movie', title, showTitle: null, episode: null })
+  })
+
+  it('leaves a matched movie alone even when its title looks like an episode', async () => {
+    const emitted: NormalizedEvent[] = []
+    const adapter = startedAdapter(emitted)
+    const movie = {
+      sessionKey: 'm1',
+      ratingKey: '60',
+      type: 'movie',
+      title: 'Se7en - S01E01',
+      year: 1995,
+      guid: 'plex://movie/5d7768244de0ee001fcc7fed',
+      Guid: [{ id: 'imdb://tt0114369' }],
+      duration: 7620000,
+      viewOffset: 4000,
+      Player: { state: 'playing' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      routedFetch({
+        '/status/sessions': () => sessionsResponse([movie]),
+        '/library/metadata/60': () => metadataResponse([movie]),
+      }),
+    )
+
+    await tick(adapter)
+
+    expect(emitted[0]).toMatchObject({ type: 'movie', title: 'Se7en - S01E01', year: 1995 })
+  })
+
   it('ignores non-video sessions (music track, clip, photo)', async () => {
     const emitted: NormalizedEvent[] = []
     const adapter = makeAdapter(emitted)

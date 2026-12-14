@@ -51,6 +51,26 @@ describe('parseFilename', () => {
     })
   })
 
+  it.each(['Apollo 13.mkv', 'Catch-22 (1970).mkv', 'Fahrenheit 451.mkv', 'Blade Runner 2049.mkv'])(
+    'keeps the number in the title when the caller knows it is a movie: %s',
+    (path) => {
+      expect(parseFilename(path, { type: 'movie' })).toMatchObject({
+        title: path.replace(/( \(\d{4}\))?\.mkv$/, ''),
+        season: null,
+        episode: null,
+      })
+    },
+  )
+
+  it('still reads an explicit season and episode under a movie hint', () => {
+    expect(parseFilename('Ставка на любовь - S03E09.mp4', { type: 'movie' })).toMatchObject({
+      type: 'episode',
+      title: 'Ставка на любовь',
+      season: 3,
+      episode: 9,
+    })
+  })
+
   it('parses TV episode filenames', () => {
     const result = parseFilename('Breaking.Bad.S01E02.1080p.WEB-DL.mkv')
     expect(result.type).toBe('episode')
