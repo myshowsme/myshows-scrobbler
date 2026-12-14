@@ -16,8 +16,8 @@
 
 /** Base IDs shared across movies, shows, and episodes. */
 export interface ScrobbleIds {
-  /** MyShows internal ID */
-  myshow?: number
+  /** MyShows internal ID. Checked first and gives an exact match. */
+  myshowsId?: number
   /** Trakt internal ID */
   trakt?: number
   /** Simkl internal ID */
@@ -191,6 +191,8 @@ export interface ScrobbleEpisode {
   season?: number
   /** Episode number within the season */
   number?: number
+  /** Absolute episode number, for releases without a season ("Show - 12") */
+  number_abs?: number
   title?: string
   ids?: ScrobbleEpisodeIds
   /** Episode runtime in minutes — MyShows analytics */
@@ -230,37 +232,25 @@ export type ScrobbleRequest = ScrobbleMovieRequest | ScrobbleEpisodeRequest
 
 // ── Response DTOs ───────────────────────────────────────────────────────────
 
-export type ScrobbleAction = 'start' | 'pause' | 'scrobble' | 'checkin'
+export type ScrobbleAction = 'start' | 'pause' | 'scrobble'
 
-interface ScrobbleResponseBase {
-  /**
-   * Playback record ID.
-   * Trakt: always present. Simkl /scrobble/start always returns 0;
-   * real IDs come from pause/stop responses.
-   */
+/** How MyShows resolved the title. Only `exact` records can be auto-approved. */
+export type ScrobbleMatch = 'exact' | 'fuzzy' | 'ambiguous' | 'none'
+
+export interface ScrobbleResponse {
+  /** Watch record ID. Events of the same playback share it. */
   id: number
-  /** Action the server registered */
+  /**
+   * `scrobble` on /stop means "watched to the end", not "marked in the profile":
+   * the record still waits for the user's approval.
+   */
   action: ScrobbleAction
-  /** Registered progress percent */
-  progress: number
-  /** When the item was marked as watched (ISO8601) — Trakt & Simkl (on action=scrobble) */
-  watched_at?: string
-  /** Session expiry (ISO8601) — Simkl only */
-  expires_at?: string
-  /** Social sharing flags — Trakt only */
-  sharing?: { twitter?: boolean; tumblr?: boolean }
+  match: ScrobbleMatch
+  /** What was found. Absent when `match` is `none`. */
+  objectType?: 'movie' | 'episode' | 'show'
+  /** MyShows ID of the found object. Absent when `match` is `none`. */
+  objectId?: number
 }
-
-export interface ScrobbleMovieResponse extends ScrobbleResponseBase {
-  movie: ScrobbleMovie
-}
-
-export interface ScrobbleEpisodeResponse extends ScrobbleResponseBase {
-  show: ScrobbleShow
-  episode: ScrobbleEpisode
-}
-
-export type ScrobbleResponse = ScrobbleMovieResponse | ScrobbleEpisodeResponse
 
 // ── Sync History (Simkl alternative for batch import) ───────────────────────
 

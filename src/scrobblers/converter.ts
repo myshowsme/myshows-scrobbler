@@ -98,7 +98,13 @@ function toEpisodeRequest(event: NormalizedEvent, progress: number): ScrobbleEpi
     },
     episode: {
       ...(event.season != null ? { season: event.season } : {}),
-      ...(event.episode != null ? { number: event.episode } : {}),
+      // A number without a season is absolute ("Frieren - 12"): the API rejects
+      // a bare `number` and resolves `number_abs` to season + episode itself.
+      ...(event.episode != null
+        ? event.season != null
+          ? { number: event.episode }
+          : { number_abs: event.episode }
+        : {}),
       title: event.title,
       ...(Object.keys(episodeIds).length > 0 ? { ids: episodeIds } : {}),
       ...(event.runtimeMinutes != null ? { runtime: event.runtimeMinutes } : {}),
@@ -113,7 +119,8 @@ function toDtoIds<T extends ScrobbleMovieIds | ScrobbleShowIds | ScrobbleEpisode
   const result: ScrobbleMovieIds | ScrobbleShowIds | ScrobbleEpisodeIds = {}
 
   if (ids.myshow !== undefined) {
-    result.myshow = ids.myshow
+    // The API reads `myshowsId`; the old `myshow` key is no longer accepted.
+    result.myshowsId = ids.myshow
   }
   if (ids.trakt !== undefined) {
     result.trakt = ids.trakt
