@@ -350,6 +350,7 @@ function buildEvent(session: ActiveSession, action: 'progress' | 'stopped'): Nor
     showOriginalTitle: null,
     season: parsed.season,
     episode: parsed.episode,
+    episodeNumbers: parsed.episodeNumbers,
     userRating: null,
     contentRating: null,
     runtimeMinutes: secondsToRuntimeMinutes(session.durationSeconds || null),

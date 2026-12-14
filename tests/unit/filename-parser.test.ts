@@ -2,6 +2,55 @@ import { describe, it, expect } from 'vite-plus/test'
 import { parseFilename } from '../../src/utils/filename-parser.js'
 
 describe('parseFilename', () => {
+  it.each([
+    ['Show.S00.E01.mkv', 0, 1],
+    ['Show_S00E01.mkv', 0, 1],
+    ['Formula.1.2026.E13.mkv', 2026, 13],
+    ['MotoGP 2026 Round14.mkv', 2026, 14],
+    ['Show.EP01.2026.mkv', null, 1],
+  ])('preserves the season reported by guessit for %s', (path, season, episode) => {
+    expect(parseFilename(path)).toMatchObject({ type: 'episode', season, episode })
+  })
+
+  it.each([
+    ['/TV/Silo/01 - 02.mkv', null],
+    [String.raw`C:\TV\Silo\Season 01\01 - 02 - Pilot.mkv`, 1],
+    ['file:///TV/Silo/01%20-%2002.mkv', null],
+    ['Silo.S02E01E02.mkv', 2],
+  ])('keeps the show and both episode numbers in %s', (path, season) => {
+    expect(parseFilename(path)).toMatchObject({
+      type: 'episode',
+      title: 'Silo',
+      season,
+      episode: null,
+      episodeNumbers: [1, 2],
+    })
+  })
+
+  it('preserves explicit season zero for specials', () => {
+    expect(parseFilename('Doctor.Who.S00E01.mkv')).toMatchObject({
+      title: 'Doctor Who',
+      season: 0,
+      episode: 1,
+    })
+  })
+
+  it.each([
+    ['12.Monkeys.1995.mkv', '12 Monkeys'],
+    ['28.Days.Later.2002.mkv', '28 Days Later'],
+    ['The.Godfather.Part.II.1974.mkv', 'The Godfather Part II'],
+  ])('retains the full movie title in %s', (path, title) => {
+    expect(parseFilename(path)).toMatchObject({ type: 'movie', title })
+  })
+
+  it('keeps the part number in a movie title', () => {
+    expect(parseFilename('Dune.Part.Two.2024.2160p.HDR.mkv')).toMatchObject({
+      type: 'movie',
+      title: 'Dune Part Two',
+      year: 2024,
+    })
+  })
+
   it('parses TV episode filenames', () => {
     const result = parseFilename('Breaking.Bad.S01E02.1080p.WEB-DL.mkv')
     expect(result.type).toBe('episode')

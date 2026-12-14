@@ -52,6 +52,12 @@ const title = computed(() => {
   if (item.kind === 'scrobble') {
     const e = item.data
     if (e.status === 'skipped') {
+      if (e.episodeNumbers && e.episodeNumbers.length > 1) {
+        return t('events.skippedMultiple', {
+          title: e.showTitle || e.title,
+          episodes: e.episodeNumbers.join(', '),
+        })
+      }
       return t('events.skipped')
     }
     if (e.type === 'episode' && e.showTitle) {

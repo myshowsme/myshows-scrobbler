@@ -24,8 +24,8 @@ importers:
         specifier: 5.10.0
         version: 5.10.0
       guessit-js:
-        specifier: 4.0.0
-        version: 4.0.0
+        specifier: 5.5.1
+        version: 5.5.1
       koffi:
         specifier: 3.1.2
         version: 3.1.2
@@ -1851,6 +1851,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@7.2.3:
     resolution: {integrity: sha512-nFR0zLpU2YCaRxwoCJvL6UvCH2JFyFVIvwTLsIf21AuHlMskA1hhTdk+LlYJtOlYt9v6dvszD2BGRqBL+iQK9Q==}
@@ -1875,8 +1876,10 @@ packages:
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
 
-  guessit-js@4.0.0:
-    resolution: {integrity: sha512-B4XE1MgxzFbxsFM95AE1oOE33hAUIq1AjEFL87V3QvHkAA8ohSfa425wIFdFqhtIC0avHpY4PjthTwMP8bAlYg==}
+  guessit-js@5.5.1:
+    resolution: {integrity: sha512-N6aJwiWYhDQ3YlTRyeGlubDE8IT7/namJ7WobXNe111haiiI+LV8zn/12X1LyYWQKqhecbI77JbT89/AH+qixQ==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -2430,10 +2433,6 @@ packages:
 
   real-require@1.0.0:
     resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
-
-  rebulk-js@3.3.1:
-    resolution: {integrity: sha512-xohP5vyrQoFFCyhNdK7CNtXRf87SkyB/1kfJHOUw8XiSGxFgFRI8QAMt8RGboCQQR+1mnbLJy28oJJrYrXXW+w==}
-    engines: {node: '>=16.0.0'}
 
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
@@ -4595,9 +4594,7 @@ snapshots:
 
   graceful-fs@4.2.11: {}
 
-  guessit-js@4.0.0:
-    dependencies:
-      rebulk-js: 3.3.1
+  guessit-js@5.5.1: {}
 
   has-flag@4.0.0: {}
 
@@ -5137,8 +5134,6 @@ snapshots:
   real-require@0.2.0: {}
 
   real-require@1.0.0: {}
-
-  rebulk-js@3.3.1: {}
 
   require-directory@2.1.1: {}
 

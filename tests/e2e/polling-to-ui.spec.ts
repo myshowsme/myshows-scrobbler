@@ -42,6 +42,30 @@ test.beforeEach(async ({ page }) => {
 })
 
 test.describe('polling → UI', () => {
+  test('explains why a multi-episode file was skipped', async ({ page }) => {
+    await page.routeWebSocket('**/ws', (socket) => {
+      socket.send(
+        JSON.stringify({
+          type: 'event',
+          data: {
+            type: 'episode',
+            title: 'Silo',
+            showTitle: 'Silo',
+            episodeNumbers: [1, 2],
+            source: 'player',
+            action: 'stopped',
+            timestamp: new Date().toISOString(),
+            status: 'skipped',
+          },
+        }),
+      )
+    })
+    await page.goto('/')
+    await expect(page.locator('.EventRow--skipped .EventRow__title')).toHaveText(
+      'Silo — skipped (multiple episodes in one file: 1, 2)',
+    )
+  })
+
   test('health endpoint responds', async ({ request }) => {
     const res = await request.get('/health')
     expect(res.ok()).toBeTruthy()

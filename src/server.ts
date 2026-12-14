@@ -199,6 +199,22 @@ export async function createServer(options: ServerOptions) {
   async function handleScrobble(
     event: NormalizedEvent,
   ): Promise<{ status: string; reason?: string }> {
+    if (event.episodeNumbers && event.episodeNumbers.length > 1) {
+      // Now Playing tracks individual scrobble sessions. A file with unknown
+      // episode boundaries only gets a single feed entry when playback ends.
+      if (event.action === 'stopped') {
+        const reason = `Multiple episodes in one file: ${event.episodeNumbers.join(', ')}`
+        logger.info(`Skipped: ${event.title} (${reason})`)
+        addEvent({
+          ...event,
+          timestamp: new Date().toISOString(),
+          status: 'skipped',
+          error: reason,
+          intercept: options.interceptOnly || getConfig().interceptOnly,
+        })
+      }
+      return { status: 'skipped', reason: 'multiple_episodes' }
+    }
     const key = contentKey(event)
     const percent = percentOf(event)
     const title = formatTitle(event)

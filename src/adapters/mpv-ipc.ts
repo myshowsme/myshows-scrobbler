@@ -98,6 +98,7 @@ export function buildEvent(
     showOriginalTitle: null,
     season: parsed.season,
     episode: parsed.episode,
+    episodeNumbers: parsed.episodeNumbers,
     userRating: null,
     contentRating: null,
     runtimeMinutes: durationMs != null ? Math.round(durationMs / 60_000) : null,
