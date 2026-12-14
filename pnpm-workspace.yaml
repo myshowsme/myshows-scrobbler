@@ -17,6 +17,9 @@ overrides:
   'source-map-js@1': '1.2.2'
   'brace-expansion@2': '2.1.7'
   # node-gyp 12 expects tar 7's streaming extract API. Use a tar 8 aware release.
+  # Both selectors pin the parent's exact version and silently stop applying once
+  # it changes: after updating electron-builder, re-check the two parent versions
+  # and the resulting node-gyp / tar versions in pnpm-lock.yaml.
   '@electron/rebuild@4.2.1>node-gyp': '13.2.0'
   'app-builder-lib@26.18.0>tar': '8.0.2'
   'fast-uri@>=3.0.0 <3.1.9': '3.1.9'
