@@ -585,11 +585,7 @@ function onTokenEdit(value: string) {
   min-height: 100vh;
   background: var(--v2-bg-page);
   color: var(--v2-text);
-  font-family:
-    'Roboto',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: 'Roboto', system-ui, -apple-system, sans-serif;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
