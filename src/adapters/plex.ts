@@ -233,7 +233,29 @@ function parseUnmatchedTitle(meta: PlexSession): ParsedFilename | null {
   }
   // A plain movie. In a Movies library (`local://`) the Plex scanner has already
   // cleaned the title and the year.
-  return meta.guid.startsWith('local://') ? null : { ...parsed, type: 'movie' }
+  if (meta.guid.startsWith('local://') || !nameRunsUpToYear(meta.title, parsed)) {
+    return null
+  }
+  return { ...parsed, type: 'movie' }
+}
+
+/**
+ * The parser may drop a part of a movie name ("Dune Part Two" → "Dune",
+ * "Spider-Man - No Way Home" → "Spider-Man"). Its title is trusted only when the
+ * year follows it directly — "Name.2024.1080p.WEB-DL", "Name (2014)" — so that
+ * everything cut off is the year and the release tags after it.
+ */
+function nameRunsUpToYear(original: string, parsed: ParsedFilename): boolean {
+  if (!parsed.title || parsed.year == null) {
+    return false
+  }
+  const spaced = original.replace(/[._]+/g, ' ')
+  if (!spaced.toLowerCase().startsWith(parsed.title.toLowerCase())) {
+    return false
+  }
+  return new RegExp(String.raw`^\s*[([]?${parsed.year}(?!\d)`).test(
+    spaced.slice(parsed.title.length),
+  )
 }
 
 function sessionToEvent(

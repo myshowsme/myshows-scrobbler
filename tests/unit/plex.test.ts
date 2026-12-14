@@ -160,53 +160,24 @@ describe('PlexAdapter polling diff', () => {
     },
   )
 
-  it('cleans the title and year of an agent-less movie', async () => {
-    const emitted: NormalizedEvent[] = []
-    const adapter = startedAdapter(emitted)
-    const clip = {
-      sessionKey: 'clip2',
-      ratingKey: '54',
-      type: 'movie',
-      subtype: 'clip',
-      title: 'Интерстеллар (2014)',
-      guid: 'tv.plex.agents.none://54',
-      duration: 10140000,
-      viewOffset: 4000,
-      Player: { state: 'playing' },
-    }
-    vi.stubGlobal(
-      'fetch',
-      routedFetch({
-        '/status/sessions': () => sessionsResponse([clip]),
-        '/library/metadata/54': () => metadataResponse([clip]),
-      }),
-    )
-
-    await tick(adapter)
-
-    expect(emitted[0]).toMatchObject({
-      type: 'movie',
-      title: 'Интерстеллар',
-      year: 2014,
-      showTitle: null,
-      season: null,
-      episode: null,
-    })
-  })
-
-  it.each(['Apollo 13', 'Catch-22', 'Fahrenheit 451', 'Blade Runner 2049', 'Frieren - 12'])(
-    'keeps an agent-less title without a season/episode marker a movie: %s',
-    async (title) => {
+  it.each([
+    ['Интерстеллар (2014)', 'Интерстеллар', 2014],
+    ['Dune.Part.Two.2024.2160p.HDR', 'Dune Part Two', 2024],
+    ['Мастер и Маргарита 2024 WEB-DL 1080p', 'Мастер и Маргарита', 2024],
+    ['Catch-22 (1970)', 'Catch-22', 1970],
+  ])(
+    'cleans an agent-less movie title when the year follows the name: %s',
+    async (rawTitle, title, year) => {
       const emitted: NormalizedEvent[] = []
       const adapter = startedAdapter(emitted)
       const clip = {
-        sessionKey: 'clip3',
-        ratingKey: '55',
+        sessionKey: 'clip2',
+        ratingKey: '54',
         type: 'movie',
         subtype: 'clip',
-        title,
-        guid: 'tv.plex.agents.none://55',
-        duration: 8400000,
+        title: rawTitle,
+        guid: 'tv.plex.agents.none://54',
+        duration: 10140000,
         viewOffset: 4000,
         Player: { state: 'playing' },
       }
@@ -214,15 +185,61 @@ describe('PlexAdapter polling diff', () => {
         'fetch',
         routedFetch({
           '/status/sessions': () => sessionsResponse([clip]),
-          '/library/metadata/55': () => metadataResponse([clip]),
+          '/library/metadata/54': () => metadataResponse([clip]),
         }),
       )
 
       await tick(adapter)
 
-      expect(emitted[0]).toMatchObject({ type: 'movie', title, showTitle: null, episode: null })
+      expect(emitted[0]).toMatchObject({
+        type: 'movie',
+        title,
+        year,
+        showTitle: null,
+        season: null,
+        episode: null,
+      })
     },
   )
+
+  it.each([
+    'Apollo 13',
+    'Catch-22',
+    'Fahrenheit 451',
+    'Blade Runner 2049',
+    'Frieren - 12',
+    // The parser would cut these down to "Amber Harbor", "Silver Harbor", "Spider-Man".
+    'Amber Harbor Part Two',
+    '2001 Silver Harbor',
+    'Amber Harbor - Silver Horizon Part One',
+    'Spider-Man - No Way Home',
+    'Kill.Bill.Vol.2.2004.1080p.BluRay',
+  ])('keeps an agent-less title without a season/episode marker a movie: %s', async (title) => {
+    const emitted: NormalizedEvent[] = []
+    const adapter = startedAdapter(emitted)
+    const clip = {
+      sessionKey: 'clip3',
+      ratingKey: '55',
+      type: 'movie',
+      subtype: 'clip',
+      title,
+      guid: 'tv.plex.agents.none://55',
+      duration: 8400000,
+      viewOffset: 4000,
+      Player: { state: 'playing' },
+    }
+    vi.stubGlobal(
+      'fetch',
+      routedFetch({
+        '/status/sessions': () => sessionsResponse([clip]),
+        '/library/metadata/55': () => metadataResponse([clip]),
+      }),
+    )
+
+    await tick(adapter)
+
+    expect(emitted[0]).toMatchObject({ type: 'movie', title, showTitle: null, episode: null })
+  })
 
   it('leaves a matched movie alone even when its title looks like an episode', async () => {
     const emitted: NormalizedEvent[] = []
