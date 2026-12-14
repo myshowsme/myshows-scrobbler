@@ -50,14 +50,6 @@ function pickTitle(value: string | string[] | undefined): string | null {
   return candidates.reduce((a, b) => (b.length > a.length ? b : a))
 }
 
-/** guessit-js writes `season: 0` to mean "absent". Treat 0 as null. */
-function normalizeSeason(value: number | undefined): number | null {
-  if (value == null || value === 0) {
-    return null
-  }
-  return value
-}
-
 function decodeIfFileUrl(input: string): string {
   if (input.startsWith('file://')) {
     try {
@@ -112,7 +104,7 @@ function viaGuessit(filePath: string, hint?: ParseHint): ParsedFilename | null {
     if (!title && numbers.length < 2) {
       return null
     }
-    let season = raw.season === 0 && /\bS00E\d/i.test(name) ? 0 : normalizeSeason(raw.season)
+    const season = raw.season ?? null
     let episode = Array.isArray(raw.episode)
       ? numbers.length === 1
         ? numbers[0]
@@ -120,12 +112,6 @@ function viaGuessit(filePath: string, hint?: ParseHint): ParsedFilename | null {
       : (raw.episode ?? null)
     if (episode == null && season == null && numbers.length === 0) {
       episode = trailingEpisodeNumber(basename(filePath), hint?.type === 'movie')
-    }
-    // guessit mirrors the year into `season` for date-based patterns like
-    // "Show.EP01.2026" (US daily-show convention). A real season number never
-    // equals a four-digit year — drop it and let the backend infer the season.
-    if (season != null && season === raw.year) {
-      season = null
     }
     const isEpisode = raw.type === 'episode' || episode != null || season != null
     return {

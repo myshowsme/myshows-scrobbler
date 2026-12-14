@@ -3,6 +3,16 @@ import { parseFilename } from '../../src/utils/filename-parser.js'
 
 describe('parseFilename', () => {
   it.each([
+    ['Show.S00.E01.mkv', 0, 1],
+    ['Show_S00E01.mkv', 0, 1],
+    ['Formula.1.2026.E13.mkv', 2026, 13],
+    ['MotoGP 2026 Round14.mkv', 2026, 14],
+    ['Show.EP01.2026.mkv', null, 1],
+  ])('preserves the season reported by guessit for %s', (path, season, episode) => {
+    expect(parseFilename(path)).toMatchObject({ type: 'episode', season, episode })
+  })
+
+  it.each([
     ['/TV/Silo/01 - 02.mkv', null],
     [String.raw`C:\TV\Silo\Season 01\01 - 02 - Pilot.mkv`, 1],
     ['file:///TV/Silo/01%20-%2002.mkv', null],
