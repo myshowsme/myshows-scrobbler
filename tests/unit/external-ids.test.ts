@@ -7,6 +7,7 @@ import {
   normalizeGuid,
 } from '../../src/adapters/external-ids.js'
 import { toScrobbleRequest } from '../../src/scrobblers/converter.js'
+import type { ScrobbleEpisodeRequest } from '../../src/scrobblers/scrobble-dto.js'
 import type { NormalizedEvent } from '../../src/types.js'
 
 describe('external id extraction', () => {
@@ -162,48 +163,48 @@ describe('legacy Plex agent GUIDs', () => {
 })
 
 describe('external ids in scrobble conversion', () => {
-  it('passes extended ids into the unified DTO', () => {
-    const event: NormalizedEvent = {
-      type: 'episode',
-      sessionId: 'session-1',
-      ids: {
-        imdb: 'tt0388629',
-        tvdb: '81797',
-        simkl: 37088,
-        mal: 21,
-        anidb: 69,
-        kinopoisk: 1047156,
-      },
-      imdbId: 'tt0388629',
-      tmdbId: null,
-      tvdbId: '81797',
-      episodeIds: {
-        tvdb: '9727084',
-        tmdb: '4673183',
-      },
-      episodeImdbId: null,
-      episodeTmdbId: '4673183',
-      episodeTvdbId: '9727084',
-      title: 'Episode',
-      originalTitle: null,
-      year: 1999,
-      showTitle: 'One Piece',
-      showOriginalTitle: null,
-      season: 1,
-      episode: 1050,
-      userRating: null,
-      contentRating: null,
-      runtimeMinutes: 24,
-      duration: 1440000,
-      viewOffset: 1400000,
-      source: 'plex',
-      action: 'stopped',
-      state: 'playing',
-      appVersion: null,
-      media: null,
-      dubTeam: null,
-    }
+  const event: NormalizedEvent = {
+    type: 'episode',
+    sessionId: 'session-1',
+    ids: {
+      imdb: 'tt0388629',
+      tvdb: '81797',
+      simkl: 37088,
+      mal: 21,
+      anidb: 69,
+      kinopoisk: 1047156,
+    },
+    imdbId: 'tt0388629',
+    tmdbId: null,
+    tvdbId: '81797',
+    episodeIds: {
+      tvdb: '9727084',
+      tmdb: '4673183',
+    },
+    episodeImdbId: null,
+    episodeTmdbId: '4673183',
+    episodeTvdbId: '9727084',
+    title: 'Episode',
+    originalTitle: null,
+    year: 1999,
+    showTitle: 'One Piece',
+    showOriginalTitle: null,
+    season: 1,
+    episode: 1050,
+    userRating: null,
+    contentRating: null,
+    runtimeMinutes: 24,
+    duration: 1440000,
+    viewOffset: 1400000,
+    source: 'plex',
+    action: 'stopped',
+    state: 'playing',
+    appVersion: null,
+    media: null,
+    dubTeam: null,
+  }
 
+  it('passes extended ids into the unified DTO', () => {
     expect(toScrobbleRequest(event, 97)).toMatchObject({
       show: {
         ids: {
@@ -222,5 +223,30 @@ describe('external ids in scrobble conversion', () => {
         },
       },
     })
+  })
+
+  it('sends the MyShows id under the key the API reads', () => {
+    const request = toScrobbleRequest({ ...event, ids: { myshow: 446 } }, 97)
+
+    expect(request).toMatchObject({ show: { ids: { myshowsId: 446 } } })
+    expect(JSON.stringify(request)).not.toContain('"myshow"')
+  })
+
+  it('sends an episode number without a season as number_abs', () => {
+    const { episode } = toScrobbleRequest(
+      { ...event, season: null, episode: 12 },
+      97,
+    ) as ScrobbleEpisodeRequest
+
+    expect(episode.number_abs).toBe(12)
+    expect(episode).not.toHaveProperty('number')
+    expect(episode).not.toHaveProperty('season')
+  })
+
+  it('keeps season + number when the season is known', () => {
+    const { episode } = toScrobbleRequest(event, 97) as ScrobbleEpisodeRequest
+
+    expect(episode).toMatchObject({ season: 1, number: 1050 })
+    expect(episode).not.toHaveProperty('number_abs')
   })
 })

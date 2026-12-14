@@ -186,6 +186,7 @@
       "scr": "SCR",
       "log": "LOG"
     },
+    "skippedMultiple": "{title} — пропущено (в одном файле несколько серий: {episodes})",
     "skipped": "пропущено (ниже порога)"
   },
   "tester": {

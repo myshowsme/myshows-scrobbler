@@ -931,7 +931,7 @@ describe('PlayerAdapter', () => {
       expect(emitted).toHaveLength(1)
       expect(emitted[0]).toMatchObject({
         sourceApp: 'vlc',
-        title: 'Dune',
+        title: 'Dune Part Two',
         year: 2024,
         viewOffset: 1500_000,
         duration: 9900_000,

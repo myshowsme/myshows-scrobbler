@@ -214,8 +214,8 @@ importers:
         specifier: 5.12.9
         version: 5.12.9
       guessit-js:
-        specifier: 4.0.0
-        version: 4.0.0
+        specifier: 5.5.1
+        version: 5.5.1
       koffi:
         specifier: 3.1.2
         version: 3.1.2
@@ -2001,8 +2001,10 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  guessit-js@4.0.0:
-    resolution: {integrity: sha512-B4XE1MgxzFbxsFM95AE1oOE33hAUIq1AjEFL87V3QvHkAA8ohSfa425wIFdFqhtIC0avHpY4PjthTwMP8bAlYg==}
+  guessit-js@5.5.1:
+    resolution: {integrity: sha512-N6aJwiWYhDQ3YlTRyeGlubDE8IT7/namJ7WobXNe111haiiI+LV8zn/12X1LyYWQKqhecbI77JbT89/AH+qixQ==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
@@ -2545,10 +2547,6 @@ packages:
 
   real-require@1.0.0:
     resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
-
-  rebulk-js@3.5.0:
-    resolution: {integrity: sha512-QD0eewCehIH8wetZhO6NiUbeM0rmmz9WnO9471Rb6ciclL6R8KLcp5Zm0+YpSdaleGTc/U5mLdpnPJfV0FEC3w==}
-    engines: {node: '>=16.0.0'}
 
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
@@ -4678,9 +4676,7 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
-  guessit-js@4.0.0:
-    dependencies:
-      rebulk-js: 3.5.0
+  guessit-js@5.5.1: {}
 
   has-flag@4.0.0: {}
 
@@ -5205,8 +5201,6 @@ snapshots:
   readdirp@5.0.0: {}
 
   real-require@1.0.0: {}
-
-  rebulk-js@3.5.0: {}
 
   require-directory@2.1.1: {}
 
